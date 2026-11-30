@@ -135,7 +135,9 @@ if (!window.supabase) {
   onAsync(document.getElementById('forgot'), 'click', async () => {
     if (!email.reportValidity()) return;
     status.textContent = '';
-    const { error } = await client.auth.resetPasswordForEmail(email.value, { redirectTo });
+    const { error } = await client.auth.resetPasswordForEmail(email.value, {
+      redirectTo: 'https://ab00999.github.io/local-business-website/portal.html'
+    });
     if (error) report(error);
     else status.textContent = 'If the account exists, check your email for a reset link.';
   });

@@ -1,4 +1,4 @@
-'use strict';
+﻿'use strict';
 
 const status = document.getElementById('status');
 const signedOut = document.getElementById('signed-out');
@@ -37,7 +37,10 @@ if (!window.supabase) {
     config.supabasePublishableKey,
     { auth: { storage: window.sessionStorage } }
   );
-  const redirectTo = `${location.origin}${location.pathname}`;
+  const portalUrl = config.environment === 'production'
+    ? 'https://AB00999.github.io/local-business-website/portal.html'
+    : `${location.origin}${location.pathname}`;
+  const redirectTo = portalUrl;
 
   function report(error) {
     status.textContent = error.message || 'Something went wrong. Please try again.';
@@ -136,7 +139,7 @@ if (!window.supabase) {
     if (!email.reportValidity()) return;
     status.textContent = '';
     const { error } = await client.auth.resetPasswordForEmail(email.value, {
-      redirectTo: 'https://ab00999.github.io/local-business-website/portal.html'
+      redirectTo
     });
     if (error) report(error);
     else status.textContent = 'If the account exists, check your email for a reset link.';
@@ -204,3 +207,4 @@ if (!window.supabase) {
     }
   });
 }
+

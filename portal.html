@@ -46,6 +46,30 @@
       <h2>Project updates</h2>
       <div id="updates"></div>
 
+      <h2>Support requests</h2>
+      <div id="support-requests"></div>
+
+      <section id="support-create">
+        <h2>Create a support request</h2>
+        <form id="support-form">
+          <label for="request-type">Request type</label>
+          <select id="request-type" required>
+            <option value="website">Website</option>
+            <option value="update">Update</option>
+            <option value="problem">Problem</option>
+            <option value="page">Page</option>
+            <option value="contact">Contact</option>
+          </select>
+          <label for="support-subject">Subject</label>
+          <input id="support-subject" type="text" maxlength="120" required>
+          <label for="support-message">Message</label>
+          <textarea id="support-message" maxlength="2000" required></textarea>
+          <div class="buttons">
+            <button type="submit">Submit request</button>
+          </div>
+        </form>
+      </section>
+
       <section id="owner" hidden>
         <h2>Post an update</h2>
         <form id="update-form">

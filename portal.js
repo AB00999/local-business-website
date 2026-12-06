@@ -9,6 +9,8 @@ const updates = document.getElementById('updates');
 const customer = document.getElementById('customer');
 const authForm = document.getElementById('auth-form');
 const updateForm = document.getElementById('update-form');
+const supportRequests = document.getElementById('support-requests');
+const supportForm = document.getElementById('support-form');
 const email = document.getElementById('email');
 const password = document.getElementById('password');
 let generation = 0;
@@ -56,6 +58,7 @@ if (!window.supabase) {
     if (signingOut && session) return;
     const request = ++generation;
     updates.replaceChildren();
+    supportRequests.replaceChildren();
     customer.replaceChildren();
     owner.hidden = true;
     signedOut.hidden = !!session || recovering;
@@ -63,13 +66,16 @@ if (!window.supabase) {
     recovery.hidden = !recovering;
     if (!session || recovering) return;
 
-    const [ownerResult, updatesResult] = await Promise.all([
+    const [ownerResult, updatesResult, supportResult] = await Promise.all([
       client.rpc('studio_is_owner'),
-      client.from('studio_updates').select('project,message,created_at').order('created_at', { ascending: false })
+      client.from('studio_updates').select('project,message,created_at').order('created_at', { ascending: false }),
+      client.from('support_requests')
+        .select('id,customer_id,request_type,subject,message,status,owner_response,created_at,updated_at')
+        .order('created_at', { ascending: false })
     ]);
     if (request !== generation) return;
-    if (ownerResult.error || updatesResult.error) {
-      report(ownerResult.error || updatesResult.error);
+    if (ownerResult.error || updatesResult.error || supportResult.error) {
+      report(ownerResult.error || updatesResult.error || supportResult.error);
       return;
     }
 
@@ -86,24 +92,104 @@ if (!window.supabase) {
       updates.append(article);
     }
 
+    const customerEmails = new Map();
     if (ownerResult.data) {
-      const result = await client.rpc('studio_customers');
+      const customersResult = await client.rpc('studio_customers');
       if (request !== generation) return;
-      if (result.error) {
-        report(result.error);
+      if (customersResult.error) {
+        report(customersResult.error);
         return;
+      }
+      for (const user of customersResult.data) {
+        customerEmails.set(user.id, user.email);
       }
       const placeholder = document.createElement('option');
       placeholder.value = '';
       placeholder.textContent = 'Choose a confirmed customer';
       customer.append(placeholder);
-      for (const user of result.data) {
+      for (const user of customersResult.data) {
         const option = document.createElement('option');
         option.value = user.id;
         option.textContent = user.email;
         customer.append(option);
       }
       owner.hidden = false;
+    }
+
+    if (!supportResult.data.length) {
+      supportRequests.textContent = 'No support requests yet.';
+    } else {
+      for (const item of supportResult.data) {
+        const article = document.createElement('article');
+        const heading = document.createElement('h3');
+        const meta = document.createElement('small');
+        const body = document.createElement('p');
+        heading.textContent = item.subject;
+        meta.textContent = `${item.request_type} | ${item.status} | ${new Date(item.created_at).toLocaleString()}`;
+        body.textContent = item.message;
+        article.append(heading, meta, body);
+
+        if (item.owner_response) {
+          const response = document.createElement('p');
+          const responseLabel = document.createElement('strong');
+          responseLabel.textContent = 'Owner response: ';
+          response.append(responseLabel, document.createTextNode(item.owner_response));
+          article.append(response);
+        }
+
+        if (ownerResult.data) {
+          const customerName = customerEmails.get(item.customer_id);
+          if (customerName) {
+            const submittedBy = document.createElement('small');
+            submittedBy.textContent = `Submitted by: ${customerName}`;
+            article.append(submittedBy);
+          }
+
+          const form = document.createElement('form');
+          const statusLabel = document.createElement('label');
+          statusLabel.textContent = 'Status';
+          const statusSelect = document.createElement('select');
+          for (const value of ['new', 'in_progress', 'waiting_client', 'complete']) {
+            const option = document.createElement('option');
+            option.value = value;
+            option.textContent = value;
+            option.selected = item.status === value;
+            statusSelect.append(option);
+          }
+          const responseLabel = document.createElement('label');
+          responseLabel.textContent = 'Owner response';
+          const responseInput = document.createElement('textarea');
+          responseInput.maxLength = 2000;
+          responseInput.value = item.owner_response || '';
+          const save = document.createElement('button');
+          save.type = 'submit';
+          save.textContent = 'Update request';
+          form.append(statusLabel, statusSelect, responseLabel, responseInput, save);
+          onAsync(form, 'submit', async (event) => {
+            event.preventDefault();
+            save.disabled = true;
+            try {
+              const ownerResponse = responseInput.value.trim();
+              const { error } = await client
+                .from('support_requests')
+                .update({
+                  status: statusSelect.value,
+                  owner_response: ownerResponse || null
+                })
+                .eq('id', item.id);
+              if (error) return report(error);
+              status.textContent = 'Support request updated.';
+              const { data, error: sessionError } = await client.auth.getSession();
+              if (sessionError) report(sessionError);
+              else await loadAccount(data.session);
+            } finally {
+              save.disabled = false;
+            }
+          });
+          article.append(form);
+        }
+        supportRequests.append(article);
+      }
     }
   }
 
@@ -202,6 +288,30 @@ if (!window.supabase) {
       const { data, error: sessionError } = await client.auth.getSession();
       if (sessionError) report(sessionError);
       else await loadAccount(data.session);
+    } finally {
+      button.disabled = false;
+    }
+  });
+
+  onAsync(supportForm, 'submit', async (event) => {
+    event.preventDefault();
+    const button = supportForm.querySelector('button');
+    button.disabled = true;
+    status.textContent = '';
+    try {
+      const { data: sessionData, error: sessionError } = await client.auth.getSession();
+      if (sessionError) return report(sessionError);
+      if (!sessionData.session) return report(new Error('Please sign in again.'));
+      const { error } = await client.from('support_requests').insert({
+        customer_id: sessionData.session.user.id,
+        request_type: document.getElementById('request-type').value,
+        subject: document.getElementById('support-subject').value.trim(),
+        message: document.getElementById('support-message').value.trim()
+      });
+      if (error) return report(error);
+      supportForm.reset();
+      status.textContent = 'Support request submitted.';
+      await loadAccount(sessionData.session);
     } finally {
       button.disabled = false;
     }

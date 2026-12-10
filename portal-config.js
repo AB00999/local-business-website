@@ -1,7 +1,7 @@
 'use strict';
 
 window.PORTAL_CONFIG = {
-  environment: 'test',
-  supabaseUrl: 'https://babszmghcdgazfhgvkjs.supabase.co',
-  supabasePublishableKey: 'sb_publishable_bTJ1Q-1lpFxakhJ3gJHjbA_x8nIpZyw'
+  environment: 'production',
+  supabaseUrl: 'https://gzctihbyanqsnmsxgdcn.supabase.co',
+  supabasePublishableKey: 'sb_publishable_Kk8FPNN8U9oa1C8v_AXmCA_iXdfPYaY'
 };
